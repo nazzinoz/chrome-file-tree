@@ -1,0 +1,130 @@
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  font: 13px system-ui, "Segoe UI", sans-serif;
+}
+
+form {
+  display: flex;
+  gap: 4px;
+  padding: 8px;
+}
+
+#root-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 8px 6px;
+}
+
+.toolbar-buttons {
+  display: flex;
+  gap: 4px;
+}
+
+#picker {
+  display: none;
+}
+
+body.picking #picker {
+  display: block;
+}
+
+body.picking .toolbar,
+body.picking #status,
+body.picking #tree {
+  display: none;
+}
+
+.picker-path {
+  padding: 0 8px 6px;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.picker-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 4px;
+  padding: 8px;
+  background: Canvas;
+}
+
+#status {
+  padding: 0 8px 6px;
+  color: GrayText;
+  word-break: break-all;
+}
+
+#status.error,
+.message.error {
+  color: #d33;
+}
+
+.tree,
+.tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tree ul {
+  display: none;
+  padding-left: 14px;
+}
+
+.dir.open > ul {
+  display: block;
+}
+
+.row {
+  padding: 2px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 3px;
+}
+
+.row:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.row.current {
+  background: color-mix(in srgb, Highlight 35%, transparent);
+  font-weight: 600;
+}
+
+.caret {
+  display: inline-block;
+  width: 1em;
+  transition: transform 0.1s;
+}
+
+.dir.open > .row > .caret {
+  transform: rotate(90deg);
+}
+
+.file > .row {
+  padding-left: calc(8px + 1em);
+}
+
+body.md-only .non-md,
+body.md-only .dir:not(.has-md) {
+  display: none;
+}
+
+.message {
+  padding: 2px 8px;
+  color: GrayText;
+  font-style: italic;
+}

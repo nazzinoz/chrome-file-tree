@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "MD Tree",
+  "version": "0.2.0",
+  "description": "Per-tab side panel with a file:// directory tree; click a Markdown file to open it in that tab.",
+  "permissions": ["sidePanel", "tabs", "storage"],
+  "host_permissions": ["file:///*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "MD Tree" }
+}

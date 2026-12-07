@@ -132,6 +132,43 @@ async function markDirHasMd(li, dirUrl) {
   li.classList.toggle('has-md', await containsMd(dirUrl));
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const FILE_PATHS = ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5'];
+const ICON_PATHS = {
+  chevron: ['M9 6l6 6-6 6'],
+  folder: ['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
+  'folder-open': ['M3 17V7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v1', 'M3 17l2.6-6a1.5 1.5 0 0 1 1.4-1h13a1 1 0 0 1 .9 1.4L18.4 18a1.5 1.5 0 0 1-1.4 1H5a2 2 0 0 1-2-2z'],
+  file: FILE_PATHS,
+  markdown: [...FILE_PATHS, 'M9 13h6', 'M9 17h4'],
+};
+
+function icon(name, className) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', className);
+  for (const d of ICON_PATHS[name]) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+// A tree row: chevron (or an empty slot of the same width), icons, then the label.
+function treeRow(label, hasChevron, icons) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.title = label;
+  const twistie = hasChevron ? icon('chevron', 'twistie') : document.createElement('span');
+  twistie.classList.add('twistie');
+  const text = document.createElement('span');
+  text.className = 'label';
+  text.textContent = label;
+  row.append(twistie, ...icons, text);
+  return row;
+}
+
 function messageItem(text, isError = false) {
   const li = document.createElement('li');
   li.className = isError ? 'message error' : 'message';
@@ -146,27 +183,26 @@ async function renderEntries(ul, entries) {
     ul.append(messageItem('(empty)'));
     return;
   }
+  // Nesting level of this list; CSS uses --depth for row indent and indent guides.
+  const depth = Number(ul.style.getPropertyValue('--depth')) || 0;
   const reopening = [];
   for (const entry of entries) {
     const li = document.createElement('li');
-    const row = document.createElement('div');
-    row.className = 'row';
-    row.title = entry.name;
 
     if (entry.isDirectory) {
       li.className = previousHasMd.has(entry.url) ? 'dir has-md' : 'dir';
       li.dataset.url = entry.url;
-      const caret = document.createElement('span');
-      caret.className = 'caret';
-      caret.textContent = '▸';
-      row.append(caret, entry.name);
+      const row = treeRow(entry.name, true, [icon('folder', 'icon folder'), icon('folder-open', 'icon folder-open')]);
       row.addEventListener('click', () => toggleDir(li, entry));
-      li.append(row, document.createElement('ul'));
+      const childList = document.createElement('ul');
+      childList.style.setProperty('--depth', depth + 1);
+      li.append(row, childList);
       markDirHasMd(li, entry.url);
       if (expanded.has(entry.url)) reopening.push(openDir(li, entry));
     } else {
-      li.className = MD_RE.test(entry.name) ? 'file' : 'file non-md';
-      row.textContent = entry.name;
+      const isMd = MD_RE.test(entry.name);
+      li.className = isMd ? 'file' : 'file non-md';
+      const row = treeRow(entry.name, false, [isMd ? icon('markdown', 'icon md') : icon('file', 'icon')]);
       row.dataset.url = entry.url;
       row.addEventListener('click', (event) => openFile(entry.url, event.ctrlKey || event.metaKey));
       row.addEventListener('auxclick', (event) => {
@@ -324,13 +360,7 @@ async function listDrives() {
 function pickerItem(label, targetUrl) {
   const li = document.createElement('li');
   li.className = 'picker-dir';
-  const row = document.createElement('div');
-  row.className = 'row';
-  row.title = label;
-  const caret = document.createElement('span');
-  caret.className = 'caret';
-  caret.textContent = '▸';
-  row.append(caret, label);
+  const row = treeRow(label, true, [icon('folder', 'icon')]);
   row.addEventListener('click', () => showPicker(targetUrl));
   li.append(row);
   return li;

@@ -34,6 +34,10 @@ Click the MD Tree icon in the toolbar to open the panel for the current tab. Typ
 
 There is no build step and no dependency. Directory contents come from the listing page the browser generates for a directory's `file://` URL. `background.js` enables the panel for the tab whose icon was clicked, and `panel.html`, `panel.css` and `panel.js` are the panel itself.
 
+## Development
+
+After changing the code, reload the extension at `chrome://extensions` or `edge://extensions`, then close and reopen the panel. A panel that stays open keeps running the old code.
+
 ## License
 
 Released into the public domain under [The Unlicense](LICENSE).

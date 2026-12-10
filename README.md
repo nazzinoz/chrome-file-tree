@@ -1,13 +1,14 @@
-# MD Tree
+# File Tree
 
-A Chrome and Edge extension that adds a side panel with a directory tree of a local folder. Click a Markdown file in the tree and it opens in the same tab, where a Markdown viewer extension renders it.
+A Chrome and Edge extension that adds a side panel with a directory tree of a local folder. Click a file in the tree and it opens in the same tab, where the browser displays it: text and code, images, PDF, audio and video. A viewer extension can render formats such as Markdown.
 
-MD Tree does not render Markdown itself. It is a file browser for a viewer you already use, with no limit on how deep the tree goes.
+File Tree does not render anything itself. It is a file browser for the browser and the viewers you already use, with no limit on how deep the tree goes.
 
 ## Features
 
 - The panel belongs to one tab. Other tabs do not see it, so two tabs can browse two different folders side by side.
-- Markdown only mode hides every file that is not `.md` or `.markdown`, and every directory with no Markdown file anywhere below it.
+- The extension filter shows only files with the listed extensions, and hides every directory with no such file anywhere below it. The list starts with the common text and code extensions. Type several at once, such as `md, txt .json`, and press Enter, or pick one from the list of common extensions. Reset brings back the starting list. Files without an extension, such as `LICENSE`, do not match any extension.
+- Files the browser downloads instead of displaying, such as archives, Office documents, fonts and `.csv`, are hidden unless Show binary files is on. On Windows, `.ts` is one of them, because the registry maps it to a video type.
 - Ctrl+click or middle-click opens a file in a new tab, which gets its own panel with the same root and open directories.
 - Reload rereads the folder and keeps open directories open.
 - The file shown in the tab is highlighted in the tree.
@@ -15,20 +16,20 @@ MD Tree does not render Markdown itself. It is a file browser for a viewer you a
 ## Requirements
 
 - Chrome or Edge with side panel support (Chrome 116 or later).
-- A Markdown viewer extension that renders `file://` URLs, for example MarkView. Turn on "Allow access to file URLs" for that extension too.
+- For rendered Markdown, a Markdown viewer extension that renders `file://` URLs, for example MarkView. Turn on "Allow access to file URLs" for that extension too.
 
 ## Install
 
-MD Tree is not on the Chrome Web Store or Edge Add-ons, so it is installed from source.
+File Tree is not on the Chrome Web Store or Edge Add-ons, so it is installed from source.
 
 1. Download this repository, either with `git clone` or as a ZIP that you extract.
 2. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge, and turn on Developer mode.
 3. Click Load unpacked and select the repository folder.
-4. Open the details of MD Tree and turn on "Allow access to file URLs". Without it the extension cannot read any folder.
+4. Open the details of File Tree and turn on "Allow access to file URLs". Without it the extension cannot read any folder.
 
 ## Usage
 
-Click the MD Tree icon in the toolbar to open the panel for the current tab. Type a folder path such as `D:\Notes` or `/home/me/notes` and press Enter, or click Select directory to browse drives and folders inside the panel. Browser folder pickers never reveal the absolute path that `file://` URLs need, which is why Select directory does not open the system dialog. It starts from the list of drives, so it is meant for Windows; on other systems, type the path.
+Click the File Tree icon in the toolbar to open the panel for the current tab. Type a folder path such as `D:\Notes` or `/home/me/notes` and press Enter, or click Select directory to browse drives and folders inside the panel. Browser folder pickers never reveal the absolute path that `file://` URLs need, which is why Select directory does not open the system dialog. It starts from the list of drives, so it is meant for Windows; on other systems, type the path.
 
 ## How it works
 

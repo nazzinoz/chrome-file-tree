@@ -5,12 +5,36 @@
 
 const MD_RE = /\.(md|markdown)$/i;
 
+// Text extensions the browser displays instead of downloading. The default extension filter.
+const TEXT_EXTS = ['adoc', 'asm', 'bash', 'bat', 'c', 'cfg', 'cjs', 'cmd', 'conf', 'cpp', 'cs', 'css', 'dart', 'diff',
+  'dockerfile', 'editorconfig', 'env', 'gitignore', 'go', 'gradle', 'graphql', 'groovy', 'h', 'hpp', 'htm', 'html', 'ini',
+  'java', 'js', 'json', 'jsonc', 'jsx', 'kt', 'kts', 'less', 'lock', 'log', 'lrc', 'lua', 'makefile', 'markdown', 'md',
+  'mjs', 'nfo', 'patch', 'php', 'pl', 'properties', 'proto', 'ps1', 'psm1', 'py', 'r', 'rb', 'reg', 'rs', 'rst', 'scala',
+  'scss', 'sh', 'sql', 'srt', 'svelte', 'swift', 'tex', 'toml', 'tsv', 'tsx', 'txt', 'vtt', 'vue', 'xml', 'yaml', 'yml'];
+// Other types the browser displays: images, PDF, audio and video.
+const MEDIA_EXTS = ['avif', 'bmp', 'flac', 'gif', 'ico', 'jpeg', 'jpg', 'm4a', 'mkv', 'mp3', 'mp4', 'ogg', 'pdf', 'png',
+  'svg', 'wav', 'webm', 'webp'];
+const PRESET_EXTS = [...TEXT_EXTS, ...MEDIA_EXTS].sort();
+// Types the browser downloads instead of displaying. On Windows, .ts downloads because the
+// registry maps it to a video type. Unknown extensions are sniffed: text displays, binary downloads.
+const BINARY_EXTS = new Set(['7z', 'apk', 'avi', 'bin', 'bz2', 'class', 'csv', 'dat', 'db', 'dll', 'dmg', 'doc', 'docx',
+  'eot', 'epub', 'exe', 'gz', 'ics', 'iso', 'jar', 'lib', 'mov', 'msi', 'o', 'obj', 'odp', 'ods', 'odt', 'otf', 'pdb',
+  'ppt', 'pptx', 'psd', 'pyc', 'rar', 'rtf', 'so', 'sqlite', 'tar', 'tgz', 'tif', 'tiff', 'ts', 'ttf', 'vcf', 'wasm',
+  'woff', 'woff2', 'xls', 'xlsx', 'xz', 'zip']);
+
 const panelTabId = Number(new URLSearchParams(location.search).get('tabId'));
 const stateKey = `tab:${panelTabId}`;
 
 const form = document.getElementById('root-form');
 const rootInput = document.getElementById('root-input');
-const mdOnlyBox = document.getElementById('md-only');
+const filterButton = document.getElementById('filter-button');
+const filterOnBox = document.getElementById('filter-on');
+// Chips live in their own span inside the chip box, so redrawing them does not move the focused input.
+const chipListEl = document.getElementById('chip-list');
+const extInput = document.getElementById('ext-input');
+const presetSelect = document.getElementById('preset');
+const resetExtsButton = document.getElementById('reset-exts');
+const showBinaryBox = document.getElementById('show-binary');
 const refreshButton = document.getElementById('refresh');
 const statusEl = document.getElementById('status');
 const treeEl = document.getElementById('tree');
@@ -24,8 +48,13 @@ let rootText = '';
 let rootUrl = null;
 // URLs of open directories, so Reload or reopening the panel restores the tree as it was.
 let expanded = new Set();
-// Directories that had Markdown on the previous scan, so Reload does not hide and re-show them.
-let previousHasMd = new Set();
+// Directories that had a shown file on the previous scan, so Reload does not hide and re-show them.
+let previousHasMatch = new Set();
+
+// Filter settings, shared by all panels through chrome.storage.local.
+let filterOn = true;
+let filterExts = [...TEXT_EXTS];
+let showBinary = false;
 
 // Both "D:\Projects" and "file:///D:/Projects" become "file:///D:/Projects/".
 function toDirUrl(input) {
@@ -83,9 +112,8 @@ function parseListing(html, dirUrl) {
   return entries;
 }
 
-// Caches keyed by directory URL, cleared on Reload or when the root changes.
+// Listings keyed by directory URL, cleared on Reload or when the root changes.
 const listingCache = new Map();
-const containsMdCache = new Map();
 
 // Depth limit for scans, so junctions or symlinks that loop back cannot scan forever.
 const MAX_SCAN_DEPTH = 20;
@@ -106,10 +134,37 @@ function readDir(dirUrl) {
   return listingCache.get(dirUrl);
 }
 
-// Whether a Markdown file exists anywhere below the directory. Stops at the first match.
-function containsMd(dirUrl, depth = 0) {
-  if (!containsMdCache.has(dirUrl)) {
-    containsMdCache.set(dirUrl, (async () => {
+// ".gitignore" has the extension "gitignore", and "LICENSE" has none.
+function extensionOf(name) {
+  const dot = name.lastIndexOf('.');
+  return dot < 0 ? '' : name.slice(dot + 1).toLowerCase();
+}
+
+function isFiltering() {
+  return (filterOn && filterExts.length > 0) || !showBinary;
+}
+
+// Whether a file is shown under the current filter settings.
+function fileTest() {
+  const exts = filterOn && filterExts.length ? new Set(filterExts) : null;
+  return (name) => {
+    const ext = extensionOf(name);
+    return (showBinary || !BINARY_EXTS.has(ext)) && (!exts || exts.has(ext));
+  };
+}
+
+// One scan per filter setting. A scan still running when the filter changes keeps its own
+// cache and test, so its results never mix with the new scan.
+function newScan() {
+  return { cache: new Map(), test: fileTest() };
+}
+
+let scan = newScan();
+
+// Whether a shown file exists anywhere below the directory. Stops at the first match.
+function containsMatch(currentScan, dirUrl, depth = 0) {
+  if (!currentScan.cache.has(dirUrl)) {
+    currentScan.cache.set(dirUrl, (async () => {
       if (depth > MAX_SCAN_DEPTH) return false;
       let entries;
       try {
@@ -117,19 +172,21 @@ function containsMd(dirUrl, depth = 0) {
       } catch {
         return false;
       }
-      if (entries.some((entry) => !entry.isDirectory && MD_RE.test(entry.name))) return true;
+      if (entries.some((entry) => !entry.isDirectory && currentScan.test(entry.name))) return true;
       for (const entry of entries) {
-        if (entry.isDirectory && await containsMd(entry.url, depth + 1)) return true;
+        if (entry.isDirectory && await containsMatch(currentScan, entry.url, depth + 1)) return true;
       }
       return false;
     })());
   }
-  return containsMdCache.get(dirUrl);
+  return currentScan.cache.get(dirUrl);
 }
 
-// Marks the directory once the scan finishes; with Markdown only on, CSS hides directories without has-md.
-async function markDirHasMd(li, dirUrl) {
-  li.classList.toggle('has-md', await containsMd(dirUrl));
+// Marks the directory once the scan finishes; while filtering, CSS hides directories without has-match.
+async function markDirHasMatch(li, dirUrl) {
+  const currentScan = scan;
+  const hasMatch = await containsMatch(currentScan, dirUrl);
+  if (currentScan === scan) li.classList.toggle('has-match', hasMatch);
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -141,6 +198,7 @@ const ICON_PATHS = {
   'folder-open': ['M3 17V7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v1', 'M3 17l2.6-6a1.5 1.5 0 0 1 1.4-1h13a1 1 0 0 1 .9 1.4L18.4 18a1.5 1.5 0 0 1-1.4 1H5a2 2 0 0 1-2-2z'],
   file: FILE_PATHS,
   markdown: [...FILE_PATHS, 'M9 13h6', 'M9 17h4'],
+  close: ['M7 7l10 10', 'M17 7L7 17'],
 };
 
 function icon(name, className) {
@@ -190,18 +248,20 @@ async function renderEntries(ul, entries) {
     const li = document.createElement('li');
 
     if (entry.isDirectory) {
-      li.className = previousHasMd.has(entry.url) ? 'dir has-md' : 'dir';
+      li.className = previousHasMatch.has(entry.url) ? 'dir has-match' : 'dir';
       li.dataset.url = entry.url;
       const row = treeRow(entry.name, true, [icon('folder', 'icon folder'), icon('folder-open', 'icon folder-open')]);
       row.addEventListener('click', () => toggleDir(li, entry));
       const childList = document.createElement('ul');
       childList.style.setProperty('--depth', depth + 1);
       li.append(row, childList);
-      markDirHasMd(li, entry.url);
+      markDirHasMatch(li, entry.url);
       if (expanded.has(entry.url)) reopening.push(openDir(li, entry));
     } else {
       const isMd = MD_RE.test(entry.name);
-      li.className = isMd ? 'file' : 'file non-md';
+      li.className = 'file';
+      li.dataset.name = entry.name;
+      li.classList.toggle('filtered-out', !scan.test(entry.name));
       const row = treeRow(entry.name, false, [isMd ? icon('markdown', 'icon md') : icon('file', 'icon')]);
       row.dataset.url = entry.url;
       row.addEventListener('click', (event) => openFile(entry.url, event.ctrlKey || event.metaKey));
@@ -241,7 +301,7 @@ async function toggleDir(li, entry) {
   saveTabState();
 }
 
-// Opens the file in the panel's tab so a Markdown viewer extension renders it. Ctrl+click or
+// Opens the file in the panel's tab, where the browser or a viewer extension renders it. Ctrl+click or
 // middle-click opens a new tab that gets its own panel with the same root and open directories.
 async function openFile(url, inNewTab) {
   if (!inNewTab) {
@@ -282,9 +342,9 @@ function setStatus(text, isError = false) {
 // Rereads the whole tree. The new tree is built off-DOM and swapped in when complete,
 // so open directories stay open and the scroll position is kept.
 async function loadRoot() {
-  previousHasMd = new Set([...treeEl.querySelectorAll('.dir.has-md')].map((li) => li.dataset.url));
+  previousHasMatch = new Set([...treeEl.querySelectorAll('.dir.has-match')].map((li) => li.dataset.url));
   listingCache.clear();
-  containsMdCache.clear();
+  scan = newScan();
   if (!rootUrl) {
     treeEl.replaceChildren();
     setStatus('Enter a root directory and click Open.');
@@ -402,10 +462,81 @@ pickerChooseButton.addEventListener('click', () => {
 
 pickerCancelButton.addEventListener('click', hidePicker);
 
-mdOnlyBox.addEventListener('change', () => {
-  document.body.classList.toggle('md-only', mdOnlyBox.checked);
-  chrome.storage.local.set({ mdOnly: mdOnlyBox.checked });
+// "md, .txt *.json yaml" becomes ["md", "txt", "json", "yaml"].
+function parseExts(text) {
+  return text.split(/[\s,;]+/).map((part) => part.replace(/^\*?\.+/, '').toLowerCase()).filter(Boolean);
+}
+
+function chip(ext) {
+  const el = document.createElement('span');
+  el.className = 'chip';
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.title = `Remove ${ext}`;
+  remove.append(icon('close', 'chip-icon'));
+  remove.addEventListener('click', () => setExts(filterExts.filter((other) => other !== ext)));
+  el.append(ext, remove);
+  return el;
+}
+
+function renderFilter() {
+  filterOnBox.checked = filterOn;
+  showBinaryBox.checked = showBinary;
+  chipListEl.replaceChildren(...filterExts.map(chip));
+  const added = new Set(filterExts);
+  for (const option of presetSelect.options) {
+    if (option.value) option.disabled = added.has(option.value);
+  }
+  filterButton.classList.toggle('active', filterOn && filterExts.length > 0);
+  document.body.classList.toggle('filtering', isFiltering());
+}
+
+// Starts a new scan and reapplies the filter to the tree already on screen.
+function applyFilter() {
+  scan = newScan();
+  renderFilter();
+  for (const li of treeEl.querySelectorAll('li.file')) li.classList.toggle('filtered-out', !scan.test(li.dataset.name));
+  for (const li of treeEl.querySelectorAll('li.dir')) markDirHasMatch(li, li.dataset.url);
+  chrome.storage.local.set({ filterOn, filterExts, showBinary });
+}
+
+function setExts(exts) {
+  filterExts = [...new Set(exts)].sort();
+  applyFilter();
+}
+
+presetSelect.append(...PRESET_EXTS.map((ext) => new Option(ext, ext)));
+
+filterButton.addEventListener('click', () => {
+  const open = document.body.classList.toggle('filter-open');
+  filterButton.setAttribute('aria-expanded', String(open));
 });
+
+filterOnBox.addEventListener('change', () => {
+  filterOn = filterOnBox.checked;
+  applyFilter();
+});
+
+showBinaryBox.addEventListener('change', () => {
+  showBinary = showBinaryBox.checked;
+  applyFilter();
+});
+
+extInput.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  const exts = parseExts(extInput.value);
+  extInput.value = '';
+  if (exts.length) setExts([...filterExts, ...exts]);
+});
+
+presetSelect.addEventListener('change', () => {
+  const ext = presetSelect.value;
+  presetSelect.value = '';
+  if (ext) setExts([...filterExts, ext]);
+});
+
+resetExtsButton.addEventListener('click', () => setExts(TEXT_EXTS));
 
 refreshButton.addEventListener('click', loadRoot);
 
@@ -416,19 +547,21 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
 // A tab without its own state starts from the most recently used root.
 (async () => {
   if (!Number.isInteger(panelTabId)) {
-    setStatus('This panel is not attached to a tab. Close it and click the MD Tree icon again.', true);
+    setStatus('This panel is not attached to a tab. Close it and click the File Tree icon again.', true);
     return;
   }
-  const [{ root: lastRoot, mdOnly }, session] = await Promise.all([
-    chrome.storage.local.get({ root: '', mdOnly: true }),
+  const [local, session] = await Promise.all([
+    chrome.storage.local.get({ root: '', filterOn: true, filterExts: TEXT_EXTS, showBinary: false }),
     chrome.storage.session.get(stateKey),
   ]);
-  const state = session[stateKey] ?? { root: lastRoot, expanded: [] };
+  filterOn = local.filterOn;
+  filterExts = local.filterExts;
+  showBinary = local.showBinary;
+  renderFilter();
+  const state = session[stateKey] ?? { root: local.root, expanded: [] };
   rootText = state.root;
   expanded = new Set(state.expanded);
   rootInput.value = rootText;
-  mdOnlyBox.checked = mdOnly;
-  document.body.classList.toggle('md-only', mdOnly);
   try {
     rootUrl = toDirUrl(rootText);
   } catch {

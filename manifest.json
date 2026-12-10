@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "MD Tree",
-  "version": "0.2.0",
-  "description": "Per-tab side panel with a file:// directory tree; click a Markdown file to open it in that tab.",
+  "name": "File Tree",
+  "version": "0.3.0",
+  "description": "Per-tab side panel with a file:// directory tree; click a file to open it in that tab.",
   "permissions": ["sidePanel", "tabs", "storage"],
   "host_permissions": ["file:///*"],
   "background": { "service_worker": "background.js" },
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "action": {
-    "default_title": "MD Tree",
+    "default_title": "File Tree",
     "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" }
   }
 }

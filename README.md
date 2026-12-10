@@ -1,8 +1,8 @@
 # File Tree
 
-A Chrome and Edge extension that adds a side panel with a directory tree of a local folder. Click a file in the tree and it opens in the same tab, where the browser displays it: text and code, most images, PDF, and the common audio and video formats. A viewer extension can render formats such as Markdown.
+A Chrome and Edge extension that adds a side panel with a directory tree of a local folder. Click a file in the tree and it opens in the same tab, where the browser displays it: text and code, most images, PDF, and the common audio and video formats.
 
-File Tree does not render anything itself. It is a file browser for the browser and the viewers you already use, with no limit on how deep the tree goes.
+File Tree does not render anything itself; the browser does. The tree has no limit on how deep it goes.
 
 ## Features
 
@@ -17,7 +17,6 @@ File Tree does not render anything itself. It is a file browser for the browser 
 ## Requirements
 
 - Chrome or Edge with side panel support (Chrome 116 or later).
-- For rendered Markdown, a Markdown viewer extension that renders `file://` URLs, for example MarkView. Turn on "Allow access to file URLs" for that extension too.
 
 ## Install
 

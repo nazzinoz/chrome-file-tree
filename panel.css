@@ -363,8 +363,14 @@ body.filter-open .filter-bar {
   color: var(--muted);
 }
 
-.icon.md {
-  color: var(--accent);
+.file-icon {
+  display: contents;
+}
+
+.file-icon img {
+  width: 16px;
+  height: 16px;
+  flex: none;
 }
 
 .dir > .row > .folder-open,

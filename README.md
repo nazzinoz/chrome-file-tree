@@ -33,7 +33,7 @@ Click the File Tree icon in the toolbar to open the panel for the current tab. T
 
 ## How it works
 
-There is no build step and no dependency. Directory contents come from the listing page the browser generates for a directory's `file://` URL. `background.js` enables the panel for the tab whose icon was clicked, and `panel.html`, `panel.css` and `panel.js` are the panel itself.
+There is no build step and no dependency. Directory contents come from the listing page the browser generates for a directory's `file://` URL. `background.js` enables the panel for the tab whose icon was clicked, and `panel.html`, `panel.css` and `panel.js` are the panel itself. `file-icons/` holds the file type icons and `icons.js`, which maps file names and extensions to them.
 
 ## Development
 
@@ -41,4 +41,4 @@ After changing the code, reload the extension at `chrome://extensions` or `edge:
 
 ## License
 
-Released into the public domain under [The Unlicense](LICENSE).
+Released into the public domain under [The Unlicense](LICENSE), except the file type icons in `file-icons/`, which come from Material Icon Theme under the MIT License. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -3,8 +3,6 @@
 // so the extension needs "Allow access to file URLs". A subdirectory is read only when opened.
 // Each panel belongs to one tab (tabId in the panel URL) and has its own root and state.
 
-const MD_RE = /\.(md|markdown)$/i;
-
 // Text extensions the browser displays instead of downloading. The default extension filter.
 const TEXT_EXTS = ['adoc', 'asm', 'bash', 'bat', 'c', 'cfg', 'cjs', 'cmd', 'conf', 'cpp', 'cs', 'css', 'dart', 'diff',
   'dockerfile', 'editorconfig', 'env', 'gitignore', 'go', 'gradle', 'graphql', 'groovy', 'h', 'hpp', 'htm', 'html', 'ini',
@@ -192,13 +190,11 @@ async function markDirHasMatch(li, dirUrl) {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-const FILE_PATHS = ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5'];
 const ICON_PATHS = {
   chevron: ['M9 6l6 6-6 6'],
   folder: ['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
   'folder-open': ['M3 17V7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v1', 'M3 17l2.6-6a1.5 1.5 0 0 1 1.4-1h13a1 1 0 0 1 .9 1.4L18.4 18a1.5 1.5 0 0 1-1.4 1H5a2 2 0 0 1-2-2z'],
-  file: FILE_PATHS,
-  markdown: [...FILE_PATHS, 'M9 13h6', 'M9 17h4'],
+  file: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5'],
   close: ['M7 7l10 10', 'M17 7L7 17'],
 };
 
@@ -212,6 +208,28 @@ function icon(name, className) {
     svg.append(path);
   }
   return svg;
+}
+
+// File type icon from Material Icon Theme (file-icons/), matched by file name first, then by
+// extension. Files with no match get the plain file icon. Icons with a _light variant switch
+// with the color scheme.
+function fileIcon(name) {
+  const lower = name.toLowerCase();
+  const iconName = FILE_ICONS.fileNames[lower] ?? FILE_ICONS.fileExtensions[extensionOf(lower)];
+  if (!iconName) return icon('file', 'icon');
+  const picture = document.createElement('picture');
+  picture.className = 'file-icon';
+  if (FILE_ICONS.light.includes(iconName)) {
+    const light = document.createElement('source');
+    light.srcset = `file-icons/${iconName}_light.svg`;
+    light.media = '(prefers-color-scheme: light)';
+    picture.append(light);
+  }
+  const img = document.createElement('img');
+  img.src = `file-icons/${iconName}.svg`;
+  img.alt = '';
+  picture.append(img);
+  return picture;
 }
 
 // A tree row: chevron (or an empty slot of the same width), icons, then the label.
@@ -259,11 +277,10 @@ async function renderEntries(ul, entries) {
       markDirHasMatch(li, entry.url);
       if (expanded.has(entry.url)) reopening.push(openDir(li, entry));
     } else {
-      const isMd = MD_RE.test(entry.name);
       li.className = 'file';
       li.dataset.name = entry.name;
       li.classList.toggle('filtered-out', !scan.test(entry.name));
-      const row = treeRow(entry.name, false, [isMd ? icon('markdown', 'icon md') : icon('file', 'icon')]);
+      const row = treeRow(entry.name, false, [fileIcon(entry.name)]);
       row.dataset.url = entry.url;
       row.addEventListener('click', (event) => openFile(entry.url, event.ctrlKey || event.metaKey));
       row.addEventListener('auxclick', (event) => {

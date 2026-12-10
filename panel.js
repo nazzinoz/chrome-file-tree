@@ -51,7 +51,8 @@ let expanded = new Set();
 // Directories that had a shown file on the previous scan, so Reload does not hide and re-show them.
 let previousHasMatch = new Set();
 
-// Filter settings, shared by all panels through chrome.storage.local.
+// Filter settings, saved in chrome.storage.local. A panel reads them when it opens, so a change
+// does not reach panels that are already open.
 let filterOn = true;
 let filterExts = [...TEXT_EXTS];
 let showBinary = false;

@@ -1,6 +1,6 @@
 # Third-party notices
 
-The rest of this repository is released under [The Unlicense](LICENSE). The files listed here are not, and keep their own license.
+The rest of this repository is released under [MIT-0](LICENSE). The files listed here are not, and keep their own license.
 
 ## Material Icon Theme
 

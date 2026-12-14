@@ -43,4 +43,4 @@ After changing the code, reload the extension at `chrome://extensions` or `edge:
 
 ## License
 
-Released into the public domain under [The Unlicense](LICENSE), except the file type icons in `file-icons/`, which come from Material Icon Theme under the MIT License. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Released under [MIT-0](LICENSE), except the file type icons in `file-icons/`, which come from Material Icon Theme under the MIT License. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
